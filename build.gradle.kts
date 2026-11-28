@@ -22,7 +22,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 application {
-    mainClass = "raytracer.core.def.Main"
+    mainClass = "raytracer.app.Main"
 }
 
 tasks.jar {
