@@ -10,20 +10,20 @@ import raytracer.math.Color;
  */
 public abstract class Accelerator implements Obj {
 
-	/**
-	 * Throws an IllegalStateException
-	 */
-	@Override
-	public Color shade(final Hit hit, final Trace trace) {
-		throw new IllegalStateException("shade called on an accelerator");
-	}
+    /**
+     * Throws an IllegalStateException
+     */
+    @Override
+    public Color shade(final Hit hit, final Trace trace) {
+        throw new IllegalStateException("shade called on an accelerator");
+    }
 
-	/**
-	 * Adds an object to the acceleration structure
-	 *
-	 * @param prim
-	 *            The object to add
-	 */
-	public abstract void add(Obj prim);
+    /**
+     * Adds an object to the acceleration structure
+     *
+     * @param prim
+     *            The object to add
+     */
+    public abstract void add(Obj prim);
 
 }

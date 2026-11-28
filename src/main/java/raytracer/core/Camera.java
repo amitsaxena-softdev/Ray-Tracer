@@ -7,11 +7,11 @@ import raytracer.math.Ray;
  */
 public interface Camera {
 
-	/**
-	 * Casts a ray through the pixels x and y
-	 *
-	 * @return The casted ray
-	 */
-	Ray cast(float x, float y);
+    /**
+     * Casts a ray through the pixels x and y
+     *
+     * @return The casted ray
+     */
+    Ray cast(float x, float y);
 
 }

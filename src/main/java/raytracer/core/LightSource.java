@@ -8,12 +8,12 @@ import raytracer.math.Point;
  */
 public interface LightSource {
 
-	/**
-	 * Returns the location of the light source
-	 *
-	 * @return The location of the light source
-	 */
-	Point getLocation();
+    /**
+     * Returns the location of the light source
+     *
+     * @return The location of the light source
+     */
+    Point getLocation();
 
-	Color getColor();
+    Color getColor();
 }
