@@ -1,33 +1,33 @@
 package raytracer.core.def;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import raytracer.core.Hit;
 import raytracer.core.Obj;
 import raytracer.geom.BBox;
-import raytracer.geom.Primitive;
 import raytracer.math.Point;
 import raytracer.math.Ray;
 import raytracer.math.Vec3;
 
 /**
- * Represents a bounding volume hierarchy acceleration structure
+ * Represents a bounding volume hierarchy (BVH) acceleration structure.
+ * <p>
+ * Every node knows the bounding box around all objects below it. {@link #buildBVH()} recursively
+ * splits nodes with more than {@link #THRESHOLD} objects into two child BVHs, so an inner node
+ * holds exactly two children and a leaf holds the scene objects themselves. A ray that misses a
+ * node's box skips everything below that node, which makes finding the nearest hit roughly
+ * logarithmic in the number of objects instead of linear.
  */
 public class BVH extends BVHBase {
-    private List<Obj> objects; // List of objects in the BVH
-    private BBox boundingBox; // Additionally created by me
 
-    public BVH() {
-
-        objects = new ArrayList<>();
-        boundingBox = BBox.EMPTY;
-    }
+    private final List<Obj> objects = new ArrayList<>();
+    private BBox bbox = BBox.EMPTY;
 
     @Override
     public BBox bbox() {
-
-        return boundingBox;
+        return bbox;
     }
 
     /**
@@ -38,14 +38,8 @@ public class BVH extends BVHBase {
      */
     @Override
     public void add(final Obj prim) {
-
         objects.add(prim);
-
-        if (boundingBox == null) {
-            boundingBox = prim.bbox();
-        } else {
-            boundingBox = BBox.surround(boundingBox, prim.bbox());
-        }
+        bbox = BBox.surround(bbox, prim.bbox());
     }
 
     /**
@@ -53,109 +47,90 @@ public class BVH extends BVHBase {
      */
     @Override
     public void buildBVH() {
+        if (objects.size() <= THRESHOLD)
+            return; // small enough to stay a leaf
 
-        if (objects.size() <= THRESHOLD) {
-            return; // Stop further subdivision
-        }
+        // Split the longest axis halfway between the box's minimum and the largest object minimum
+        final int splitDim = calculateSplitDimension(bbox.getMax().sub(bbox.getMin()));
+        final float splitPos = (bbox.getMin().get(splitDim) + calculateMaxOfMinPoints().get(splitDim)) / 2;
 
-        Point maxOfMinPoints = calculateMaxOfMinPoints();
-        Vec3 extent = boundingBox.getMax().sub(boundingBox.getMin());
-
-        int splitDim = calculateSplitDimension(extent);
-        float splitPos = (boundingBox.getMin().get(splitDim) + maxOfMinPoints.get(splitDim)) * 0.5f;
-
-        BVHBase a = new BVH();
-        BVHBase b = new BVH();
-
+        final BVH a = new BVH();
+        final BVH b = new BVH();
         distributeObjects(a, b, splitDim, splitPos);
+        if (a.objects.isEmpty() || b.objects.isEmpty())
+            return; // the objects cannot be separated (e.g. duplicates), so splitting would never end
 
         a.buildBVH();
         b.buildBVH();
-
-        boundingBox = BBox.surround(a.bbox(), b.bbox());
+        objects.clear();
+        objects.add(a);
+        objects.add(b);
     }
 
     @Override
     public Point calculateMaxOfMinPoints() {
-
-        Point maxOfMinPoints = null;
-
-        for (Primitive obj : objects) {
-            BBox bbox = obj.bbox();
-            if (bbox != null) {
-                Point min = bbox.getMin();
-                if (maxOfMinPoints == null) {
-                    maxOfMinPoints = min;
-                } else {
-                    maxOfMinPoints = min.max(maxOfMinPoints);
-                }
-            }
-        }
-        // Add a default value here if no objects were added
-        if (maxOfMinPoints == null) {
-            maxOfMinPoints = new Point(0, 0, 0);
-        }
-
-        return maxOfMinPoints;
+        Point maxOfMins = BBox.EMPTY.getMax(); // (-inf, -inf, -inf): the neutral element of max
+        for (final Obj object : objects)
+            maxOfMins = maxOfMins.max(object.bbox().getMin());
+        return maxOfMins;
     }
 
     @Override
     public int calculateSplitDimension(final Vec3 extent) {
-
         int splitDim = 0;
-        float maxExtent = 0;
-
-        for (int i = 0; i < 3; i++) {
-        float diff = extent.get(i);
-        if (diff > maxExtent) {
-        maxExtent = diff;
-        splitDim = i;
+        for (int i = 1; i < 3; i++) {
+            if (extent.get(i) > extent.get(splitDim))
+                splitDim = i;
         }
-        }
-
         return splitDim;
     }
 
     @Override
-    public void distributeObjects(final BVHBase a, final BVHBase b,
-            final int splitDim, final float splitPos) {
-
-        for (Obj obj : objects) {
-            BBox objBBox = obj.bbox();
-            float objMinPos = objBBox.getMin().get(splitDim);
-
-            if (objMinPos <= splitPos) {
-                a.add(obj);
-            } else {
-                b.add(obj);
-            }
+    public void distributeObjects(final BVHBase a, final BVHBase b, final int splitDim, final float splitPos) {
+        for (final Obj object : objects) {
+            if (object.bbox().getMin().get(splitDim) <= splitPos)
+                a.add(object);
+            else
+                b.add(object);
         }
     }
 
+    /**
+     * Returns the nearest hit of the ray with any object in this BVH
+     *
+     * @param ray
+     *             The ray to compute the intersection with
+     * @param obj
+     *             Unused; every object reports its own hits
+     * @param tmin
+     *             The minimum distance
+     * @param tmax
+     *             The maximum distance
+     * @return The nearest hit, or {@link Hit.No} if nothing is hit
+     */
     @Override
-    public Hit hit(final Ray ray, final Obj obj, final float tMin, final float tMax) {
+    public Hit hit(final Ray ray, final Obj obj, final float tmin, final float tmax) {
+        if (!bbox.hit(ray, tmin, tmax).hits())
+            return Hit.No.get(); // missing the box means missing every object inside it
 
-        if (boundingBox != null && boundingBox.hit(ray, tMin, tMax) != Hit.No.get()) {
-            Hit firstHit = null;
-            float closestT = tMax;
-
-            for (Obj child : objects) {
-                Hit hit = child.hit(ray, this, tMin, tMax);
-                if (hit != Hit.No.get()) {
-                    closestT = hit.getParameter();
-                    firstHit = hit;
-                }
+        Hit nearest = Hit.No.get();
+        float closest = tmax;
+        for (final Obj object : objects) {
+            // Only search in front of the closest hit so far: boxes behind it are skipped entirely
+            final Hit hit = object.hit(ray, object, tmin, closest);
+            if (hit.hits() && hit.getParameter() < closest) {
+                nearest = hit;
+                closest = hit.getParameter();
             }
-
-            return firstHit;
         }
-
-        return Hit.No.get();
+        return nearest;
     }
 
+    /**
+     * Returns the children of an inner node (two BVHs) or the objects of a leaf
+     */
     @Override
     public List<Obj> getObjects() {
-
-        return objects;
+        return Collections.unmodifiableList(objects);
     }
 }
