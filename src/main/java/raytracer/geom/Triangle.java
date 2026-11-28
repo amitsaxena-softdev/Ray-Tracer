@@ -39,13 +39,15 @@ class Triangle extends BBoxedPrimitive {
 
 			@Override
 			public float getParameter() {
+				requireHit();
 				return r;
 			}
 
 			@Override
 			public Point getPoint() {
+				requireHit();
 				if (point == null)
-					point = ray.eval(r).add(n.scale(0.0001f));
+					point = ray.eval(r);
 				return point;
 			}
 
@@ -70,20 +72,20 @@ class Triangle extends BBoxedPrimitive {
 				if (t < 0.0 || (s + t) > 1.0)
 					return false;
 
-				if (t < tmin || t > tmax)
-					return false;
-
+				// s and t locate the point inside the triangle; r is the distance along the ray
 				r = v.dot(qvec) * invDet;
-				return r >= Constants.EPS;
+				return r >= Math.max(tmin, Constants.EPS) && r <= tmax;
 			}
 
 			@Override
 			public Vec2 getUV() {
+				requireHit();
 				return new Vec2(s, t);
 			}
 
 			@Override
 			public Vec3 getNormal() {
+				requireHit();
 				return n;
 			}
 

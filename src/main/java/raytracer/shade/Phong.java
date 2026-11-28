@@ -1,77 +1,73 @@
 package raytracer.shade;
 
-import java.util.Collection;
-
 import raytracer.core.Hit;
 import raytracer.core.LightSource;
+import raytracer.core.Scene;
 import raytracer.core.Shader;
 import raytracer.core.Trace;
 import raytracer.math.Color;
-import raytracer.math.Vec3;
-import raytracer.math.Ray;
-import raytracer.core.Scene;
 import raytracer.math.Point;
+import raytracer.math.Ray;
+import raytracer.math.Vec3;
 
+/**
+ * Phong reflection model: ambient + diffuse + specular light, with hard shadows from point lights.
+ */
 public class Phong implements Shader {
-    private Shader inner;
-    private Color ambient;
-    private float diffuse;
-    private float specular;
-    private float shininess;
+
+    /**
+     * Shadow rays start this far above the surface. Without the offset, rounding errors in the hit
+     * point make surfaces shadow themselves ("shadow acne").
+     */
+    private static final float SHADOW_BIAS = 1e-3f;
+
+    private final Shader inner;
+    private final Color ambient;
+    private final float diffuse;
+    private final float specular;
+    private final float shininess;
 
     public Phong(final Shader inner, final Color ambient, final float diffuse, final float specular,
             final float shininess) {
-        this.ambient = ambient;
         this.inner = inner;
+        this.ambient = ambient;
         this.diffuse = diffuse;
         this.specular = specular;
         this.shininess = shininess;
     }
 
     @Override
-    public Color shade(Hit hit, Trace trace) {
-        Color sub = inner.shade(hit, trace);
-        Collection<LightSource> lightCollection = trace.getScene().getLightSources();
+    public Color shade(final Hit hit, final Trace trace) {
+        final Color surface = inner.shade(hit, trace);
+        final Scene scene = trace.getScene();
+        final Point point = hit.getPoint();
+        final Vec3 viewDir = trace.getRay().dir().normalized();
 
-        Color diffuseColor = Color.BLACK;
-        Color speculaColor = Color.BLACK;
+        // Use the side of the surface that faces the viewer, so both sides of a surface can be lit
+        final Vec3 normal = hit.getNormal().dot(viewDir) > 0 ? hit.getNormal().neg() : hit.getNormal();
+        final Vec3 reflected = viewDir.reflect(normal);
 
-        for (LightSource light : lightCollection) {
+        Color color = ambient.mul(surface);
+        for (final LightSource light : scene.getLightSources()) {
+            final Vec3 toLight = light.getLocation().sub(point);
+            final float distance = toLight.norm();
+            final Vec3 l = toLight.scale(1 / distance);
 
-            Vec3 v = light.getLocation().sub(hit.getPoint()).normalized();
+            final float cosine = normal.dot(l);
+            if (cosine <= 0 || isShadowed(scene, point.add(normal.scale(SHADOW_BIAS)), l, distance))
+                continue; // the light is behind the surface or blocked by another object
 
-            Ray illuminateRay = trace.spawn(hit.getPoint(), v).getRay();
-            Scene scene = trace.getScene();
-            Hit blockHit = scene.hit(illuminateRay);
-
-            Point hitPoint = hit.getPoint();
-            boolean ignore = false;
-
-            if (blockHit.hits()) {
-                Point blockHPoint = blockHit.getPoint();
-                Point lightPoint = light.getLocation();
-
-                Vec3 hitToLight = new Vec3(hitPoint.x() - lightPoint.x(), hitPoint.y() - lightPoint.y(),
-                        hitPoint.z() - lightPoint.z());
-
-                Vec3 hitToBlockHit = new Vec3(blockHPoint.x() - hitPoint.x(), blockHPoint.y() - hitPoint.y(),
-                        blockHPoint.z() - hitPoint.z());
-
-                ignore = hitToLight.norm() < hitToBlockHit.norm();
-            }
-            if (!blockHit.hits() || ignore) {
-
-                diffuseColor = diffuseColor
-                        .add(light.getColor().mul(sub).scale(diffuse).scale(Float.max(hit.getNormal().dot(v), 0)));
-
-                Vec3 viewDir = trace.getRay().dir().normalized();
-                Vec3 reflectDir = viewDir.reflect(hit.getNormal()).normalized();
-
-                float lastTerm = (float) Math.pow(Float.max(0, reflectDir.dot(v)), shininess);
-
-                speculaColor = speculaColor.add(light.getColor().scale(specular).scale(lastTerm));
-            }
+            final float highlight = (float) Math.pow(Math.max(0, reflected.dot(l)), shininess);
+            color = color
+                    .add(light.getColor().mul(surface).scale(diffuse * cosine))
+                    .add(light.getColor().scale(specular * highlight));
         }
-        return ambient.add(speculaColor).add(diffuseColor);
+        return color;
+    }
+
+    /** Traces a single shadow ray: the light is blocked if something lies between it and the point. */
+    private static boolean isShadowed(final Scene scene, final Point from, final Vec3 toLight, final float distance) {
+        final Hit blocker = scene.hit(new Ray(from, toLight));
+        return blocker.hits() && blocker.getParameter() < distance;
     }
 }

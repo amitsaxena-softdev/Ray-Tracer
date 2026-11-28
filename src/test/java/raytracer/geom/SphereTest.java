@@ -51,6 +51,23 @@ class SphereTest {
     }
 
     @Test
+    void rayStartingInsideTheSphereHitsItsFarSide() {
+        final Hit hit = hit(new Ray(new Point(0, 0, 5), Vec3.Z), Float.POSITIVE_INFINITY);
+
+        assertTrue(hit.hits());
+        assertEquals(1f, hit.getParameter(), EPS);
+        assertXyz(0, 0, 1, hit.getNormal());
+    }
+
+    @Test
+    void nearIntersectionBeforeTminIsSkippedForTheFarOne() {
+        final Hit hit = sphere.hit(new Ray(Point.ORIGIN, Vec3.Z), obj, 4.5f, Float.POSITIVE_INFINITY);
+
+        assertTrue(hit.hits());
+        assertEquals(6f, hit.getParameter(), EPS);
+    }
+
+    @Test
     void boundingBoxEnclosesTheSphere() {
         assertXyz(-1, -1, 4, sphere.bbox().getMin());
         assertXyz(1, 1, 6, sphere.bbox().getMax());

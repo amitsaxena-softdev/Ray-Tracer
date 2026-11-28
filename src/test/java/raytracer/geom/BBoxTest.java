@@ -38,6 +38,12 @@ class BBoxTest {
     }
 
     @Test
+    void rayWithNegativeZeroDirectionComponentsStillHits() {
+        // Vec3.Z.neg() is (-0.0, -0.0, -1). Since 1 / -0.0 is -infinity, -0.0 must count as negative
+        assertTrue(unitCube.hit(new Ray(new Point(0, 0, 5), Vec3.Z.neg()), 0, Float.POSITIVE_INFINITY).hits());
+    }
+
+    @Test
     void surroundEnclosesBothBoxes() {
         final BBox other = BBox.create(new Point(2, 2, 2), new Point(3, 3, 3));
         final BBox both = BBox.surround(unitCube, other);

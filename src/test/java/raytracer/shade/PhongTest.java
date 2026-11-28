@@ -1,7 +1,9 @@
 package raytracer.shade;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static raytracer.TestSupport.assertColor;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -16,6 +18,7 @@ import raytracer.core.def.StandardObj;
 import raytracer.geom.GeomFactory;
 import raytracer.math.Color;
 import raytracer.math.Point;
+import raytracer.math.Vec3;
 
 class PhongTest {
 
@@ -72,5 +75,51 @@ class PhongTest {
                 wall(ShaderFactory.createPhong(new SingleColor(Color.WHITE), AMBIENT, 1, 1, 10)));
 
         assertColor(AMBIENT, TestSupport.colorSeen(scene, EYE, Point.ORIGIN), 1e-3f);
+    }
+
+    @Test
+    void objectBehindTheLightCastsNoShadow() {
+        // The sphere is on the line from the wall to the light, but further away than the light
+        final Obj sphere = new StandardObj(GeomFactory.createSphere(new Point(0, 0, -8), 1), new SingleColor(Color.RED));
+        final Scene scene = scene(new Point(0, 0, -5),
+                wall(ShaderFactory.createPhong(new SingleColor(Color.WHITE), Color.BLACK, 1, 0, 1)), sphere);
+
+        assertColor(Color.WHITE, TestSupport.colorSeen(scene, new Point(0, 3, -10), Point.ORIGIN), 1e-3f);
+    }
+
+    @Test
+    void ambientLightIsTintedByTheSurfaceColor() {
+        final Scene scene = scene(new Point(0, 0, 10),
+                wall(ShaderFactory.createPhong(new SingleColor(Color.RED), AMBIENT, 1, 1, 10)));
+
+        assertColor(new Color(0.1f, 0, 0), TestSupport.colorSeen(scene, EYE, Point.ORIGIN), 1e-3f);
+    }
+
+    @Test
+    void backOfASurfaceIsLitByALightOnThatSide() {
+        // Eye and light are both behind the wall, so we see (and light) its back side
+        final Point behind = new Point(0, 0, 10);
+        final Scene scene = scene(behind, wall(ShaderFactory.createPhong(new SingleColor(Color.MAGENTA), Color.BLACK, 1, 0, 1)));
+
+        assertColor(Color.MAGENTA, TestSupport.colorSeen(scene, behind, Point.ORIGIN), 1e-3f);
+    }
+
+    @Test
+    void phongShadedFloorDoesNotShadowItself() {
+        // Rounding errors put hit points slightly below the surface; shadow rays from there
+        // must not hit the floor itself ("shadow acne"). Every sampled floor point is directly lit.
+        final Obj floor = new StandardObj(GeomFactory.createPlane(Vec3.Y, Point.ORIGIN),
+                ShaderFactory.createPhong(new SingleColor(Color.WHITE), Color.BLACK, 1, 0, 1));
+        final Scene scene = scene(new Point(0, 10, 0), floor);
+
+        final List<Point> shadowed = new ArrayList<>();
+        for (float x = -4; x <= 4; x += 0.37f) {
+            for (float z = -4; z <= 4; z += 0.41f) {
+                final Point target = new Point(x, 0, z);
+                if (TestSupport.colorSeen(scene, new Point(0, 5, -10), target).x() < 0.5f)
+                    shadowed.add(target);
+            }
+        }
+        assertEquals(List.of(), shadowed, "floor points that wrongly shadow themselves");
     }
 }

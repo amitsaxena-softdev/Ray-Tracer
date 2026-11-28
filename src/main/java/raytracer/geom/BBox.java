@@ -108,13 +108,14 @@ public class BBox {
 	 * @return The computed hit
 	 */
 	public Hit hit(final Ray ray, float tmin, float tmax) {
-		final Vec3 /* normalized */dir = ray.dir();
 		final Vec3 invDir = ray.invDir();
 		final Point base = ray.base();
 		for (int i = 0; i < 3; i++) {
-			final int neg = dir.isNeg(i);
-			final float ba = base.get(i);
 			final float inv = invDir.get(i);
+			// Take the sign from the inverse direction: for a -0.0 component it is -infinity,
+			// while (-0.0 < 0) is false and would swap the near and far side of the slab
+			final int neg = inv < 0 ? 1 : 0;
+			final float ba = base.get(i);
 			final float t0 = (pp[neg].get(i) - ba) * inv;
 			final float t1 = (pp[1 - neg].get(i) - ba) * inv;
 			if (t0 > tmin)

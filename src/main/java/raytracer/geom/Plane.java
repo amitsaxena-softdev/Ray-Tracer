@@ -10,15 +10,16 @@ import raytracer.math.Vec2;
 import raytracer.math.Vec3;
 
 class Plane extends BBoxedPrimitive {
-    private Point a;
-    private Vec3 normal;
-    private float d;
+    private final Point a;
+    private final Vec3 normal;
+    private final float d;
 
-    public Plane(Vec3 normal, Point a) {
+    public Plane(final Vec3 normal, final Point a) {
         super();
         this.a = a;
         this.normal = normal.normalized();
-        d = a.dot(normal);
+        // Every point p of the plane satisfies p . normal = d (with the same, normalized normal)
+        this.d = a.dot(this.normal);
     }
 
     @Override
@@ -29,11 +30,13 @@ class Plane extends BBoxedPrimitive {
 
             @Override
             public float getParameter() {
+                requireHit();
                 return t;
             }
 
             @Override
             public Point getPoint() {
+                requireHit();
                 if (point == null) {
                     point = ray.eval(t);
                 }
@@ -42,31 +45,23 @@ class Plane extends BBoxedPrimitive {
 
             @Override
             protected boolean calculateHit() {
-                float denom = ray.dir().normalized().dot(normal);
+                final float denom = ray.dir().dot(normal);
                 if (Math.abs(denom) < Constants.EPS) {
-                    return false;
+                    return false; // the ray runs parallel to the plane
                 }
 
                 t = (d - ray.base().dot(normal)) / denom;
-
-                if (t < tmin || t > tmax) {
-                    return false;
-                }
-
-                return true;
+                return t >= Math.max(tmin, Constants.EPS) && t <= tmax;
             }
 
             @Override
             public Vec2 getUV() {
-                Point supp = a; // Use the support point of the plane
-                if (point == null) {
-                    point = ray.eval(t);
-                }
-                return Util.computePlaneUV(normal, supp, point);
+                return Util.computePlaneUV(normal, a, getPoint());
             }
 
             @Override
             public Vec3 getNormal() {
+                requireHit();
                 return normal;
             }
         };
