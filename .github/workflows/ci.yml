@@ -29,3 +29,16 @@ jobs:
 
       - name: Build and run tests
         run: ./gradlew build
+
+      # One render per workflow run is enough, so only the JDK 21 job does it
+      - name: Render the showcase scene
+        if: matrix.java == 21
+        run: java -jar build/libs/ray-tracer.jar --width 1280 --height 720 --output build/renders/showcase.png
+
+      - name: Upload the render
+        if: matrix.java == 21
+        uses: actions/upload-artifact@v7
+        with:
+          name: showcase-render
+          path: build/renders/showcase.png
+          if-no-files-found: error
