@@ -67,4 +67,24 @@ public final class ShaderFactory {
 
         return new Phong(inner, ambient, diffuse, specular, shininess);
     }
+
+    /**
+     * Generates a mirror shader, which blends an inner shader with the reflection
+     * of the scene.
+     *
+     * @param inner
+     *                     The shader that provides the surface's own color
+     * @param reflectivity
+     *                     How much of the reflection is visible: 0 shows only the
+     *                     inner shader, 1 is a perfect mirror
+     * @throws IllegalArgumentException
+     *                                  If the inner shader is null or the
+     *                                  reflectivity is not between 0 and 1
+     */
+    public static Shader createMirror(final Shader inner, final float reflectivity) {
+        if (inner == null || !(reflectivity >= 0 && reflectivity <= 1))
+            throw new IllegalArgumentException("Mirror needs an inner shader and a reflectivity between 0 and 1");
+
+        return new Mirror(inner, reflectivity);
+    }
 }
