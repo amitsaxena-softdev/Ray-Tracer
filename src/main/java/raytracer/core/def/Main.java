@@ -4,6 +4,8 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.image.BufferedImage;
 import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletionService;
@@ -119,21 +121,25 @@ public class Main {
 
 		if (implementedOBJReader) {
 			final BVH bvh = implementedBVH ? new BVH() : null;
-			try {
-				final String filename;
-				final float  scale;
-				if (implementedBVH) {
-					filename = "obj/bunny.obj";
-					scale    = 25;
-				} else {
-					filename = "obj/pyramid.obj";
-					scale    = 1;
-				}
+			final String model;
+			final float  scale;
+			if (implementedBVH) {
+				model = "/models/bunny.obj";
+				scale = 25;
+			} else {
+				model = "/models/pyramid.obj";
+				scale = 1;
+			}
+
+			// Models are bundled as classpath resources, so this works from any directory and from the jar
+			try (final InputStream in = Main.class.getResourceAsStream(model)) {
+				if (in == null)
+					throw new FileNotFoundException("Model not found on the classpath: " + model);
 
 				final Shader green  = new SingleColor(Color.GREEN);
 				final Shader shader = implementedPhong ? ShaderFactory.createPhong(green, ambient, 1.f, .5f, 50) : green;
-				OBJReader.read(filename, bvh != null ? bvh : accel, shader, scale, new Vec3(-3, 0, 0));
-			} catch (final FileNotFoundException e) {
+				OBJReader.read(in, bvh != null ? bvh : accel, shader, scale, new Vec3(-3, 0, 0));
+			} catch (final IOException e) {
 				System.err.println(e);
 				return;
 			}
