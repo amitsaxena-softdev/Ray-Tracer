@@ -10,10 +10,10 @@ import raytracer.math.Vec2;
 import raytracer.math.Vec3;
 
 public class Sphere extends BBoxedPrimitive {
-    private Point center;
-    private float radius;
+    private final Point center;
+    private final float radius;
 
-    public Sphere(Point center, float radius) {
+    public Sphere(final Point center, final float radius) {
         super(BBox.create(
                 new Point(center.x() + radius, center.y() + radius, center.z() + radius),
                 new Point(center.x() - radius, center.y() - radius, center.z() - radius)));
@@ -29,11 +29,13 @@ public class Sphere extends BBoxedPrimitive {
 
             @Override
             public float getParameter() {
+                requireHit();
                 return t;
             }
 
             @Override
             public Point getPoint() {
+                requireHit();
                 if (point == null) {
                     point = ray.eval(t);
                 }
@@ -42,30 +44,26 @@ public class Sphere extends BBoxedPrimitive {
 
             @Override
             protected boolean calculateHit() {
-                Vec3 oc = ray.base().sub(center);
-                float a = ray.dir().dot(ray.dir());
-                float b = 2 * oc.dot(ray.dir());
-                float c = oc.dot(oc) - radius * radius;
-                float discriminant = b * b - 4 * a * c;
-
-                if (discriminant < Constants.EPS) {
-                    return false;
+                // Points on the ray are base + t * dir; solving |point - center|^2 = radius^2 for t
+                // gives the quadratic equation a * t^2 + b * t + c = 0
+                final Vec3 oc = ray.base().sub(center);
+                final float a = ray.dir().dot(ray.dir());
+                final float b = 2 * oc.dot(ray.dir());
+                final float c = oc.dot(oc) - radius * radius;
+                final float discriminant = b * b - 4 * a * c;
+                if (discriminant < 0) {
+                    return false; // the ray's line passes the sphere
                 }
 
-                float sqrtDiscriminant = (float) Math.sqrt(discriminant);
-                float root1 = (-b + sqrtDiscriminant) / (2 * a);
-                float root2 = (-b - sqrtDiscriminant) / (2 * a);
-                t = Math.min(root1, root2);
+                final float root = (float) Math.sqrt(discriminant);
+                final float near = (-b - root) / (2 * a);
+                final float far = (-b + root) / (2 * a);
 
-                if (t < Constants.EPS) {
-                    return false;
-                }
-
-                if (t < tmin || t > tmax) {
-                    return false;
-                }
-
-                return true;
+                // Take the nearest intersection inside the search interval. The far one counts when
+                // the ray starts inside the sphere or the near one lies before tmin.
+                final float lower = Math.max(tmin, Constants.EPS);
+                t = near >= lower ? near : far;
+                return t >= lower && t <= tmax;
             }
 
             @Override

@@ -2,6 +2,7 @@ package raytracer.geom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static raytracer.TestSupport.EPS;
 import static raytracer.TestSupport.assertXyz;
@@ -59,5 +60,38 @@ class TriangleTest {
     @Test
     void triangleBehindTheRayIsNotHit() {
         assertFalse(hit(new Ray(Point.ORIGIN, new Vec3(0, 0, -1))).hits());
+    }
+
+    @Test
+    void hitsFurtherAwayThanTmaxAreIgnored() {
+        // The tilted triangle's bounding box overlaps the search interval [0, 2], but the ray hits it at 5
+        final Primitive tilted = GeomFactory.createTriangle(new Point(-1, -1, 1), new Point(1, -1, 1), new Point(0, 1, 9));
+        final Hit hit = tilted.hit(new Ray(Point.ORIGIN, Vec3.Z), new StandardObj(tilted, new SingleColor(Color.GRAY)), 0, 2);
+
+        assertFalse(hit.hits());
+    }
+
+    @Test
+    void hitPointLiesExactlyOnTheTriangle() {
+        final Hit hit = hit(new Ray(Point.ORIGIN, Vec3.Z));
+
+        assertTrue(hit.hits());
+        assertEquals(5f, hit.getPoint().z(), 1e-6f);
+    }
+
+    @Test
+    void hitDetailsCanBeReadWithoutCallingHitsFirst() {
+        // Hits are computed lazily: reading a detail must trigger the computation instead of returning 0
+        assertEquals(5f, hit(new Ray(Point.ORIGIN, Vec3.Z)).getParameter(), EPS);
+    }
+
+    @Test
+    void readingTheDetailsOfAMissIsRejected() {
+        // Inside the triangle's bounding box, but outside the triangle itself
+        final Hit miss = hit(new Ray(new Point(0.9f, 0.9f, 0), Vec3.Z));
+
+        assertFalse(miss.hits());
+        assertThrows(UnsupportedOperationException.class, miss::getParameter);
+        assertThrows(UnsupportedOperationException.class, miss::getPoint);
     }
 }

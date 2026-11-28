@@ -52,4 +52,19 @@ class PlaneTest {
         assertTrue(hit.hits());
         assertEquals(3f, hit.getParameter(), EPS);
     }
+
+    @Test
+    void lengthOfTheNormalDoesNotMoveThePlane() {
+        final Primitive plane = GeomFactory.createPlane(new Vec3(0, 2, 0), new Point(0, 1, 0));
+        final Hit hit = hit(plane, new Ray(Point.ORIGIN, Vec3.Y));
+
+        assertTrue(hit.hits());
+        assertEquals(1f, hit.getParameter(), EPS);
+    }
+
+    @Test
+    void rayWithNegativeZeroDirectionComponentsHitsThePlane() {
+        // Vec3.Y.neg() is (-0.0, -1, -0.0), which used to miss every bounding box
+        assertTrue(hit(ground, new Ray(new Point(0, 5, 0), Vec3.Y.neg())).hits());
+    }
 }

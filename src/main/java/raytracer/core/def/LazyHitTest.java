@@ -38,6 +38,19 @@ public abstract class LazyHitTest implements Hit {
 	}
 
 	/**
+	 * Makes sure the hit has been computed and actually hits the object. Every accessor for hit
+	 * details calls this first, so the details can be read without calling {@link #hits()} first,
+	 * and reading the details of a miss fails loudly instead of returning stale values.
+	 *
+	 * @throws UnsupportedOperationException
+	 *             If the ray does not hit the object
+	 */
+	protected final void requireHit() {
+		if (!hits())
+			throw new UnsupportedOperationException("The ray misses the object, so there are no hit details");
+	}
+
+	/**
 	 * Returns the hit object
 	 */
 	@Override
