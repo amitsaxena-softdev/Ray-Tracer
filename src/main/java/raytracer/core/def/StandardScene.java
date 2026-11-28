@@ -17,11 +17,11 @@ public class StandardScene implements Scene {
 
 	private final Collection<LightSource> lights;
 	private final Primitive accel;
-	private final Color background = Color.BLACK;
+	private final Color background;
 	private final Camera camera;
 
 	/**
-	 * Creates a new standard scene
+	 * Creates a new standard scene with a black background
 	 *
 	 * @param cam
 	 *            The camera to use
@@ -32,9 +32,27 @@ public class StandardScene implements Scene {
 	 */
 	public StandardScene(final Camera cam, final Collection<LightSource> lights,
 			final Primitive accel) {
+		this(cam, lights, accel, Color.BLACK);
+	}
+
+	/**
+	 * Creates a new standard scene
+	 *
+	 * @param cam
+	 *            The camera to use
+	 * @param lights
+	 *            The lights to use
+	 * @param accel
+	 *            The acceleration structure or simple primitive to use
+	 * @param background
+	 *            The color of rays that hit nothing
+	 */
+	public StandardScene(final Camera cam, final Collection<LightSource> lights,
+			final Primitive accel, final Color background) {
 		this.accel = accel;
 		this.camera = cam;
 		this.lights = lights;
+		this.background = background;
 	}
 
 	/**
