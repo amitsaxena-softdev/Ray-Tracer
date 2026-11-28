@@ -8,10 +8,10 @@ import raytracer.math.Color;
  */
 public interface Obj extends Primitive {
 
-	/**
-	 * Computes the color for the given hit and trace
-	 *
-	 * @return The computed color
-	 */
-	Color shade(Hit hit, Trace trace);
+    /**
+     * Computes the color for the given hit and trace
+     *
+     * @return The computed color
+     */
+    Color shade(Hit hit, Trace trace);
 }
